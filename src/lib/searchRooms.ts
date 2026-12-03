@@ -10,7 +10,7 @@ export async function searchRoomsByTitle(query: string): Promise<SearchResult> {
   if (!q) return { rooms: [], error: null };
   const { data, error } = await supabase
     .from('rooms')
-    .select('*')
+    .select('id, title, description, cover_url, password, owner_id, created_at')
     .ilike('title', `%${q}%`)
     .order('created_at', { ascending: false })
     .limit(50);
