@@ -21,6 +21,7 @@ export default function ChatsTab({
   const [myRooms, setMyRooms] = useState<RoomWithMeta[]>([]);
   const [searchResults, setSearchResults] = useState<Room[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [joinedIds, setJoinedIds] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -85,12 +86,14 @@ export default function ChatsTab({
     if (!trimmed) {
       setSearchResults([]);
       setSearching(false);
+      setSearchError(null);
       return;
     }
     setSearching(true);
     const timer = setTimeout(async () => {
-      const rooms = await searchRoomsByTitle(trimmed);
-      setSearchResults(rooms);
+      const { rooms: results, error } = await searchRoomsByTitle(trimmed);
+      setSearchResults(results);
+      setSearchError(error);
       setSearching(false);
     }, 250);
     return () => clearTimeout(timer);
@@ -131,6 +134,14 @@ export default function ChatsTab({
           />
         </div>
       </div>
+
+      {trimmed && (
+        <p className={`px-5 pt-2 text-[11px] ${searchError ? 'text-red-500' : 'text-gray-400'}`}>
+          {searchError
+            ? `검색 에러: ${searchError}`
+            : `[디버그] "${trimmed}" 검색 결과: ${searching ? '조회 중...' : `${searchResults.length}개 방`}`}
+        </p>
+      )}
 
       <div className="px-5 pt-4">
         {loading ? (

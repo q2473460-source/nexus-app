@@ -19,6 +19,7 @@ export default function DiscoverTab({
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Room[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const userIdRef = useRef<string | null>(null);
@@ -69,12 +70,14 @@ export default function DiscoverTab({
     if (!trimmed) {
       setSearchResults([]);
       setSearching(false);
+      setSearchError(null);
       return;
     }
     setSearching(true);
     const timer = setTimeout(async () => {
-      const results = await searchRoomsByTitle(trimmed);
+      const { rooms: results, error } = await searchRoomsByTitle(trimmed);
       setSearchResults(results);
+      setSearchError(error);
       setSearching(false);
     }, 250);
     return () => clearTimeout(timer);
@@ -97,6 +100,14 @@ export default function DiscoverTab({
           />
         </div>
       </div>
+
+      {trimmed && (
+        <p className={`px-5 pt-2 text-[11px] ${searchError ? 'text-red-500' : 'text-gray-400'}`}>
+          {searchError
+            ? `검색 에러: ${searchError}`
+            : `[디버그] "${trimmed}" 검색 결과: ${searching ? '조회 중...' : `${searchResults.length}개 방`}`}
+        </p>
+      )}
 
       <div className="px-5 pt-4">
         {loading ? (

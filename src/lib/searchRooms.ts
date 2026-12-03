@@ -1,8 +1,13 @@
 import { supabase, type Room } from '@/lib/supabase';
 
-export async function searchRoomsByTitle(query: string): Promise<Room[]> {
+export type SearchResult = {
+  rooms: Room[];
+  error: string | null;
+};
+
+export async function searchRoomsByTitle(query: string): Promise<SearchResult> {
   const q = query.trim();
-  if (!q) return [];
+  if (!q) return { rooms: [], error: null };
   const { data, error } = await supabase
     .from('rooms')
     .select('*')
@@ -10,8 +15,8 @@ export async function searchRoomsByTitle(query: string): Promise<Room[]> {
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) {
-    console.error('[searchRooms] 방 검색 실패:', error.message);
-    return [];
+    console.error('[searchRooms] 방 검색 실패:', error.message, error.details, error.hint);
+    return { rooms: [], error: `${error.message}${error.details ? ` (${error.details})` : ''}` };
   }
-  return (data ?? []) as Room[];
+  return { rooms: (data ?? []) as Room[], error: null };
 }
