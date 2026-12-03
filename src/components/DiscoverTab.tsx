@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { Search, Plus, Users, Loader2, Lock, MessageCircle } from 'lucide-react';
 import CreateRoomModal from '@/components/CreateRoomModal';
+import { searchRoomsByTitle } from '@/lib/searchRooms';
 
 export default function DiscoverTab({
   onOpenRoom,
@@ -16,6 +17,8 @@ export default function DiscoverTab({
   const [rooms, setRooms] = useState<Room[]>([]);
   const [joinedIds, setJoinedIds] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<Room[]>([]);
+  const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const userIdRef = useRef<string | null>(null);
@@ -61,13 +64,23 @@ export default function DiscoverTab({
     };
   }, [loadData]);
 
-  const filtered = query.trim()
-    ? rooms.filter(
-        (room) =>
-          room.title.toLowerCase().includes(query.toLowerCase()) ||
-          (room.description ?? '').toLowerCase().includes(query.toLowerCase())
-      )
-    : rooms.filter((room) => joinedIds.has(room.id));
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (!trimmed) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      const results = await searchRoomsByTitle(trimmed);
+      setSearchResults(results);
+      setSearching(false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [trimmed]);
+
+  const filtered = trimmed ? searchResults : rooms.filter((room) => joinedIds.has(room.id));
 
   return (
     <div className="pb-20">
@@ -90,10 +103,14 @@ export default function DiscoverTab({
           <div className="flex justify-center py-16">
             <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
           </div>
+        ) : searching ? (
+          <div className="flex justify-center py-16">
+            <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+          </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 text-gray-400 text-sm">
             <MessageCircle className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-            {query ? '검색 결과가 없습니다.' : '아직 참여한 채팅방이 없습니다. 검색어를 입력해 다른 방을 찾아보세요!'}
+            {trimmed ? '검색 결과가 없습니다.' : '아직 참여한 채팅방이 없습니다. 검색어를 입력해 다른 방을 찾아보세요!'}
           </div>
         ) : (
           <ul className="space-y-2.5">

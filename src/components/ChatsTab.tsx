@@ -1,8 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase, type Room, type Message } from '@/lib/supabase';
+import { searchRoomsByTitle } from '@/lib/searchRooms';
 import { useAuth } from '@/context/AuthContext';
 import { MessageCircle, Loader2, Lock, Search, Users } from 'lucide-react';
-import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 
 type RoomWithMeta = Room & {
   last_message: string | null;
@@ -19,7 +19,8 @@ export default function ChatsTab({
 }) {
   const { user } = useAuth();
   const [myRooms, setMyRooms] = useState<RoomWithMeta[]>([]);
-  const [allRooms, setAllRooms] = useState<Room[]>([]);
+  const [searchResults, setSearchResults] = useState<Room[]>([]);
+  const [searching, setSearching] = useState(false);
   const [joinedIds, setJoinedIds] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -75,18 +76,25 @@ export default function ChatsTab({
     setLoading(false);
   }, []);
 
-  const loadAllRooms = useCallback(async () => {
-    const { data } = await supabase
-      .from('rooms')
-      .select('*')
-      .order('created_at', { ascending: false });
-    setAllRooms((data ?? []) as Room[]);
-  }, []);
-
   useEffect(() => {
     loadMyRooms();
-    loadAllRooms();
-  }, [loadMyRooms, loadAllRooms, user?.id]);
+  }, [loadMyRooms, user?.id]);
+
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (!trimmed) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      const rooms = await searchRoomsByTitle(trimmed);
+      setSearchResults(rooms);
+      setSearching(false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [trimmed]);
 
   useEffect(() => {
     const uid = userIdRef.current;
@@ -101,29 +109,13 @@ export default function ChatsTab({
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'room_members' },
-        () => {
-          loadMyRooms();
-          loadAllRooms();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'rooms' },
-        (_payload: RealtimePostgresChangesPayload<Room>) => loadAllRooms()
+        () => loadMyRooms()
       )
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [loadMyRooms, loadAllRooms]);
-
-  const searchResults = query.trim()
-    ? allRooms.filter(
-        (room) =>
-          room.title.toLowerCase().includes(query.toLowerCase()) ||
-          (room.description ?? '').toLowerCase().includes(query.toLowerCase())
-      )
-    : [];
+  }, [loadMyRooms]);
 
   return (
     <div className="pb-20">
@@ -145,8 +137,12 @@ export default function ChatsTab({
           <div className="flex justify-center py-16">
             <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
           </div>
-        ) : query.trim() ? (
-          searchResults.length === 0 ? (
+        ) : trimmed ? (
+          searching ? (
+            <div className="flex justify-center py-16">
+              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+            </div>
+          ) : searchResults.length === 0 ? (
             <div className="text-center py-16 text-gray-400 text-sm">
               <Search className="w-8 h-8 mx-auto mb-2 text-gray-300" />
               검색 결과가 없습니다.
